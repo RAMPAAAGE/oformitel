@@ -1,5 +1,4 @@
-from docx import Document
-
+from biblio import check_biblio, sort_biblio
 from checks import (
     check_alignment, check_captions, check_decoration, check_paragraph_spaces, check_font, check_indent, check_margins, check_numbers, check_punct,
     check_size, check_spacing, check_table_captions, check_themes, check_toc,
@@ -13,7 +12,8 @@ from layout import analyze_layout
 from profiles import (  # noqa: F401 (их берёт app.py)
     DOCUMENT_TYPES, create_profile, list_profiles, load_profile, profile_for_type, update_profile,
 )
-from word_helpers import check_file_size, validate_docx_file  # noqa: F401 (их берёт app.py)
+from toc_pages import link_toc_pages
+from word_helpers import check_file_size, open_document, validate_docx_file  # noqa: F401 (их берёт app.py)
 
 CRITERIA_NAMES = {
     1: "формат листа и поля",
@@ -30,6 +30,7 @@ CRITERIA_NAMES = {
     12: "подписи таблиц",
     13: "отступы и интервалы между абзацами",
     14: "подчёркивание и выделение цветом",
+    15: "список литературы по алфавиту",
 }
 
 
@@ -51,6 +52,7 @@ def check_document(doc, profile):
         12: check_table_captions(doc, layout),
         13: check_paragraph_spaces(doc, layout),
         14: check_decoration(doc, layout),
+        15: check_biblio(doc, layout),
     }
     failed = []
     for number in results:
@@ -65,6 +67,8 @@ def fix_document(doc, profile, failed):
         add_captions(doc, profile)
     if 12 in failed:
         add_table_captions(doc, profile)
+    if 15 in failed:
+        sort_biblio(doc, analyze_layout(doc))  # до подписей и нумерации: меняет порядок абзацев
     if 6 in failed:
         fix_numbers(doc, profile)
     if 9 in failed:
@@ -97,7 +101,7 @@ def check_and_format_document(input_path, profile_path, output_path, title_path=
     validate_docx_file(input_path)
     profile = profile_for_type(load_profile(profile_path), document_type)
 
-    doc = Document(input_path)
+    doc = open_document(input_path)
     failed = check_document(doc, profile)
     had_title = len(analyze_layout(doc)["title"]) > 0
     spell = spell_warning(doc)
@@ -115,7 +119,7 @@ def check_and_format_document(input_path, profile_path, output_path, title_path=
             "warnings": find_warnings(doc) + structure_warnings(doc, profile) + spell,
         }
 
-    doc = Document(input_path)  # открываем заново, чистую копию
+    doc = open_document(input_path)  # открываем заново, чистую копию
     changes = []
     if 10 in failed:
         # пунктуацию правим до вставки титульного листа,
@@ -132,9 +136,14 @@ def check_and_format_document(input_path, profile_path, output_path, title_path=
         failed.sort()
 
     fix_document(doc, profile, failed)
+    # после оформления страницы сдвинулись - номера в оглавлении пусть пересчитает Word
+    toc_linked = link_toc_pages(doc, analyze_layout(doc))
     doc.save(output_path)
 
     warnings = find_warnings(doc) + structure_warnings(doc, profile)
+    if toc_linked:
+        warnings.insert(0, "Номера страниц в оглавлении Word пересчитает сам: при открытии файла "
+                           "он спросит, обновить ли поля, - нажмите «Да».")
     if title_path and had_title and title_mode != "replace":
         warnings.insert(0, "В документе два титульных листа: новый (первая страница) и старый (вторая). "
                            "Лишний удалите в Word или оформите работу заново и выберите «Заменить старый».")

@@ -90,6 +90,42 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
 
+/* Верхняя полоса окна (только в программе, в браузере её нет).
+   Её можно тянуть мышкой, как обычный заголовок окна. Справа - системные кнопки окна. */
+.titlebar { display: none; }
+.desktop-app .titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--bg);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.desktop-app.mac .titlebar { padding-left: 84px; } /* место под кнопки окна на Mac */
+.desktop-app body { padding-top: 40px; }
+.desktop-app .sheet, .desktop-app .outline { top: 60px; } /* липкие блоки не прячутся под полосой */
+.titlebar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.titlebar-name { color: var(--ink-2); font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
+
 main {
   position: relative;
   width: min(940px, calc(100% - 40px));

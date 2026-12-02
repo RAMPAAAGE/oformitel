@@ -19,6 +19,7 @@ from engine import (
     create_profile,
     list_profiles,
     load_profile,
+    open_document,
     profile_for_type,
     update_profile,
     validate_docx_file,
@@ -370,7 +371,7 @@ def apply_profile():
 
             skip_title = request.form.get("skip_title") == "1"
             title_mode = request.form.get("title_mode", "")
-            has_title = len(analyze_layout(Document(input_path))["title"]) > 0
+            has_title = len(analyze_layout(open_document(input_path))["title"]) > 0
             if not title_path and not skip_title and not has_title:
                 return jsonify({
                     "no_title": True,

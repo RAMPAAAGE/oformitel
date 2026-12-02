@@ -568,7 +568,7 @@ class SmokeTests(unittest.TestCase):
         self.assertIn("Точка в конце заголовка", issue_types)
         self.assertIn("Слишком длинный текст на слайде", issue_types)
 
-    def test_heading_theme_font_becomes_times_and_justified(self):
+    def test_heading_theme_font_becomes_times_and_centered(self):
         # У стиля «Заголовок 1» в Word стоит «шрифт темы» (Calibri Light) - он главнее обычного шрифта
         from word_helpers import get_font
 
@@ -588,7 +588,7 @@ class SmokeTests(unittest.TestCase):
             fixed = Document(result)
         heading = [p for p in fixed.paragraphs if p.text == "Введение"][0]
         self.assertEqual(get_font(heading.runs[0], heading), "Times New Roman")
-        self.assertEqual(heading.alignment, WD_ALIGN_PARAGRAPH.JUSTIFY)
+        self.assertEqual(heading.alignment, WD_ALIGN_PARAGRAPH.CENTER)
 
     def make_work_with_title(self):
         file_data = io.BytesIO()
@@ -646,6 +646,127 @@ class SmokeTests(unittest.TestCase):
 
         edits, _ = find_edits("Нельзя передать путь вроде ../../другой_файл.", False, True, None)
         self.assertEqual(edits, [])
+
+    def make_work_with_sources(self):
+        document = Document()
+        document.add_paragraph("Оглавление")
+        document.add_paragraph("Введение\t3")
+        document.add_paragraph("Список литературы\t4")
+        document.add_paragraph("Введение").paragraph_format.page_break_before = True
+        document.add_paragraph("По данным агентства [2] и по книге [1], а ещё [3].")
+        document.add_paragraph("Список литературы").paragraph_format.page_break_before = True
+        document.add_paragraph("Петров П. П. Вторая книга про бизнес, 2023.", style="List Number")
+        document.add_paragraph("Агентство SK. Статистика малого бизнеса, 2025.", style="List Number")
+        document.add_paragraph("Allo.tochka.com. Исследование малого бизнеса, 2025.", style="List Number")
+        return document
+
+    def test_sources_sorted_and_references_renumbered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "work.docx")
+            result = os.path.join(folder, "out.docx")
+            self.make_work_with_sources().save(source)
+            report = check_and_format_document(
+                source, os.path.join(PROFILES_FOLDER, "01_inzhenery_budushchego.json"), result)
+            self.assertIn(15, report["failed"])
+            texts = [p.text for p in Document(result).paragraphs]
+        sources = texts[-3:]
+        self.assertTrue(sources[0].startswith("Агентство"))  # сначала русские по алфавиту
+        self.assertTrue(sources[1].startswith("Петров"))
+        self.assertTrue(sources[2].startswith("Allo"))  # иностранные - в конце
+        # было: 1 - Петров, 2 - Агентство; стало: 1 - Агентство, 2 - Петров
+        self.assertIn("По данным агентства [1] и по книге [2], а ещё [3].", texts)
+
+    def test_toc_pages_become_fields(self):
+        from docx.oxml.ns import qn
+
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "work.docx")
+            result = os.path.join(folder, "out.docx")
+            self.make_work_with_sources().save(source)
+            report = check_and_format_document(
+                source, os.path.join(PROFILES_FOLDER, "01_inzhenery_budushchego.json"), result)
+            fixed = Document(result)
+        self.assertTrue(any("обновить ли поля" in warning for warning in report["warnings"]))
+        references = [t.text for t in fixed.element.body.iter(qn("w:instrText")) if "PAGEREF" in t.text]
+        self.assertEqual(len(references), 2)
+        bookmarks = [b.get(qn("w:name")) for b in fixed.element.body.iter(qn("w:bookmarkStart"))]
+        for instruction in references:
+            self.assertIn(instruction.split()[1], bookmarks)
+        self.assertIsNotNone(fixed.settings.element.find(qn("w:updateFields")))
+
+    def test_presentation_pictures_are_checked(self):
+        from PIL import Image
+        from pptx.util import Inches, Pt
+
+        def picture(width, height):
+            data = io.BytesIO()
+            Image.new("RGB", (width, height), "red").save(data, "PNG")
+            data.seek(0)
+            return data
+
+        presentation = Presentation()
+        good = presentation.slides.add_slide(presentation.slide_layouts[5])
+        good.shapes.title.text = "Хорошая картинка"
+        good.shapes.add_picture(picture(1600, 900), Inches(1), Inches(2), Inches(8), Inches(4.5))
+        bad = presentation.slides.add_slide(presentation.slide_layouts[5])
+        bad.shapes.title.text = "Плохие картинки"
+        bad.shapes.add_picture(picture(100, 100), Inches(0), Inches(1), Inches(6), Inches(3))  # мутная и растянута
+        bad.shapes.add_picture(picture(800, 800), Inches(8), Inches(5), Inches(4), Inches(4))  # за краем
+        run = bad.shapes.add_textbox(Inches(1), Inches(6), Inches(8), Inches(1)).text_frame.paragraphs[0].add_run()
+        run.text = "Очень мелкий текст, который никто не прочитает"
+        run.font.size = Pt(9)
+        presentation.slides.add_slide(presentation.slide_layouts[6])  # пустой слайд
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "pictures.pptx")
+            presentation.save(path)
+            issues = analyze_presentation(path)
+
+        found = [(issue["slide_number"], issue["issue_type"]) for issue in issues]
+        self.assertNotIn(1, [number for number, _ in found])  # к хорошему слайду замечаний нет
+        for issue_type in ["Размытая картинка", "Картинка растянута", "Выходит за край слайда", "Мелкий шрифт"]:
+            self.assertIn((2, issue_type), found)
+        self.assertIn((3, "Пустой слайд"), found)
+
+    def test_new_word_alignment_names_do_not_crash(self):
+        # новые Word и Google Docs пишут выравнивание "start" вместо "left"
+        from docx.oxml.ns import qn
+
+        document = Document()
+        document.add_paragraph("Введение")
+        p = document.add_paragraph("Текст работы. " * 20)
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p._p.pPr.find(qn("w:jc")).set(qn("w:val"), "start")
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "work.docx")
+            document.save(source)
+            report = check_and_format_document(
+                source, os.path.join(PROFILES_FOLDER, "01_inzhenery_budushchego.json"), os.path.join(folder, "out.docx"))
+        self.assertIn(11, report["failed"])  # текст не по ширине - нашли и исправили, а не упали
+
+    def test_sources_stop_before_appendix(self):
+        from biblio import find_biblio
+
+        document = Document()
+        document.add_paragraph("Введение")
+        document.add_paragraph("Текст работы. " * 20)
+        document.add_paragraph("Список литературы").paragraph_format.page_break_before = True
+        document.add_paragraph("Петров П. П. Книга про бизнес, 2023.", style="List Number")
+        document.add_paragraph("Агентство SK. Статистика бизнеса, 2025.", style="List Number")
+        document.add_paragraph("Приложение 1").paragraph_format.page_break_before = True
+        document.add_paragraph("Анкета для опроса учеников школы номер один.")
+        heading, entries = find_biblio(document, analyze_layout(document))
+        self.assertEqual(len(entries), 2)
+
+    def test_picture_of_table_gets_no_picture_caption(self):
+        from checks import has_caption
+
+        document = Document()
+        document.add_paragraph("Таблица 1. Сравнение с аналогами.")
+        picture = document.add_paragraph()
+        picture.add_run()._r.append(picture._p.makeelement(
+            "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}drawing", {}))
+        self.assertTrue(has_caption(picture))
 
 
 if __name__ == "__main__":

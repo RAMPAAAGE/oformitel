@@ -18,11 +18,23 @@
         theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       }
       document.documentElement.setAttribute("data-theme", theme);
+      // в программе (а не в браузере) рисуем свою верхнюю полосу окна
+      if (window.desktop) {
+        document.documentElement.classList.add("desktop-app");
+        if (window.desktop.platform === "darwin") {
+          document.documentElement.classList.add("mac");
+        }
+        window.desktop.setTheme(theme);
+      }
     })();
   </script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <div class="titlebar">
+    <span class="titlebar-icon" aria-hidden="true">од</span>
+    <span class="titlebar-name">Оформитель документов</span>
+  </div>
   <main>
     <h1>Оформитель документов</h1>
     <button type="button" class="theme-toggle" id="theme-toggle">
@@ -368,6 +380,9 @@
 
       <section class="card">
         <h2>Проверить презентацию</h2>
+        <p class="hint">Программа найдёт: размытые, растянутые и вылезающие за край картинки, мелкий шрифт,
+          слишком много текста, точки в конце заголовков, пустые слайды и пестроту шрифтов.
+          Презентацию она не меняет - только подсказывает, что поправить.</p>
         <form id="pptx-form" action="{{ url_for('analyze_pptx') }}" method="post" enctype="multipart/form-data">
           <label for="presentation">Файл презентации</label>
           <label class="file-picker">
@@ -1183,7 +1198,9 @@
         table.appendChild(head);
         for (var j = 0; j < data.issues.length; j++) {
           var row = make("tr");
-          row.appendChild(make("td", String(data.issues[j].slide_number), "slide-number"));
+          // номер 0 - замечание ко всей презентации, а не к одному слайду
+          var slideNumber = data.issues[j].slide_number;
+          row.appendChild(make("td", slideNumber > 0 ? String(slideNumber) : "все", "slide-number"));
           row.appendChild(make("td", data.issues[j].issue_type));
           row.appendChild(make("td", data.issues[j].details));
           table.appendChild(row);
@@ -1274,6 +1291,9 @@
       var theme = dark ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", theme);
       remember("theme", theme);
+      if (window.desktop) {
+        window.desktop.setTheme(theme);
+      }
       showThemeButton();
     });
     showThemeButton();

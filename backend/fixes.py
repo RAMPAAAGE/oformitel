@@ -9,8 +9,8 @@ from docx.shared import Cm, Pt, RGBColor
 from docx.text.paragraph import Paragraph
 
 from checks import (
-    JUSTIFY_ROLES, SPACING_ROLES, ZERO_SPACE_ROLES, find_typed_nums, has_caption, has_leader, has_table_caption, has_trailing_num,
-    new_page, text_tables, title_runs,
+    SPACING_ROLES, ZERO_SPACE_ROLES, find_typed_nums, has_caption, has_leader, has_table_caption, has_trailing_num,
+    is_table_picture, needed_alignment, new_page, text_tables, title_runs,
 )
 from layout import all_paragraphs, analyze_layout, get_role
 from word_helpers import (
@@ -79,8 +79,9 @@ def apply_indent(doc, profile):
 def apply_alignment(doc):
     layout = analyze_layout(doc)
     for p in doc.paragraphs:
-        if get_role(p, layout) in JUSTIFY_ROLES:
-            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        needed = needed_alignment(p, get_role(p, layout))
+        if needed is not None:
+            p.alignment = needed
 
 
 def apply_paragraph_spaces(doc):
@@ -284,8 +285,8 @@ def add_captions(doc, profile):
     layout = analyze_layout(doc)
     number = 0
     for p in list(doc.paragraphs):
-        if p._p in layout["title_el"] or not has_picture(p):
-            continue
+        if p._p in layout["title_el"] or not has_picture(p) or is_table_picture(p):
+            continue  # у таблицы-картинки своя подпись "Таблица N", "Рис." ей не нужен
         number += 1
         if has_caption(p):
             continue

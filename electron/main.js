@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = require("electron");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -162,19 +162,48 @@ ipcMain.handle("show-file", (event, filePath) => {
   }
 });
 
+// Верхняя полоса окна рисуется самой страницей (в цветах программы),
+// а кнопки «свернуть / развернуть / закрыть» остаются системными.
+const TITLE_BAR_HEIGHT = 40;
+const TITLE_BAR_COLORS = {
+  light: { color: "#f6f7f9", symbolColor: "#344054" },
+  dark: { color: "#12151b", symbolColor: "#c9d0da" },
+};
+
+ipcMain.on("set-theme", (event, theme) => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  const colors = TITLE_BAR_COLORS[theme];
+  if (window && colors && process.platform !== "darwin") {
+    window.setTitleBarOverlay({ ...colors, height: TITLE_BAR_HEIGHT });
+  }
+});
+
 function createWindow(port) {
-  const window = new BrowserWindow({
+  const theme = nativeTheme.shouldUseDarkColors ? "dark" : "light";
+  const options = {
     width: 1000,
     height: 760,
     minWidth: 720,
     minHeight: 600,
     title: "Оформитель документов",
     icon: path.join(__dirname, "build", "icon.png"),
+    backgroundColor: TITLE_BAR_COLORS[theme].color,
     webPreferences: {
       contextIsolation: true,
       preload: path.join(__dirname, "preload.js"),
     },
-  });
+  };
+  if (process.platform === "darwin") {
+    // на Mac оставляем «светофор» слева, а меню и так живёт в верхней строке экрана
+    options.titleBarStyle = "hiddenInset";
+    options.trafficLightPosition = { x: 14, y: 13 };
+  } else {
+    // на Windows убираем меню File / Edit / View и рисуем свою полосу
+    Menu.setApplicationMenu(null);
+    options.titleBarStyle = "hidden";
+    options.titleBarOverlay = { ...TITLE_BAR_COLORS[theme], height: TITLE_BAR_HEIGHT };
+  }
+  const window = new BrowserWindow(options);
 
   saveDownloadsToFolder(window);
   window.loadURL("http://127.0.0.1:" + port);
