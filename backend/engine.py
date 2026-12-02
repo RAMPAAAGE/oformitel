@@ -12,7 +12,7 @@ from layout import analyze_layout
 from profiles import (  # noqa: F401 (их берёт app.py)
     DOCUMENT_TYPES, create_profile, list_profiles, load_profile, profile_for_type, update_profile,
 )
-from toc_pages import link_toc_pages
+from toc_pages import check_plain_headings, finish_headings_and_toc
 from word_helpers import check_file_size, open_document, validate_docx_file  # noqa: F401 (их берёт app.py)
 
 CRITERIA_NAMES = {
@@ -31,6 +31,7 @@ CRITERIA_NAMES = {
     13: "отступы и интервалы между абзацами",
     14: "подчёркивание и выделение цветом",
     15: "список литературы по алфавиту",
+    16: "заголовки и оглавление обычным текстом",
 }
 
 
@@ -52,6 +53,7 @@ def check_document(doc, profile):
         13: check_paragraph_spaces(doc, layout),
         14: check_decoration(doc, layout),
         15: check_biblio(doc, layout),
+        16: check_plain_headings(doc),
     }
     failed = []
     for number in results:
@@ -133,13 +135,13 @@ def check_and_format_document(input_path, profile_path, output_path, title_path=
         failed.sort()
 
     fix_document(doc, profile, failed)
-    toc_linked = link_toc_pages(doc, analyze_layout(doc))
+    toc_counted = finish_headings_and_toc(doc, analyze_layout(doc), profile)
     doc.save(output_path)
 
     warnings = find_warnings(doc) + structure_warnings(doc, profile)
-    if toc_linked:
-        warnings.insert(0, "Номера страниц в оглавлении Word пересчитает сам: при открытии файла "
-                           "он спросит, обновить ли поля, - нажмите «Да».")
+    if toc_counted:
+        warnings.insert(0, "Номера страниц в оглавлении программа посчитала сама. "
+                           "Пролистайте работу и проверьте, что они совпадают.")
     if title_path and had_title and title_mode != "replace":
         warnings.insert(0, "В документе два титульных листа: новый (первая страница) и старый (вторая). "
                            "Лишний удалите в Word или оформите работу заново и выберите «Заменить старый».")

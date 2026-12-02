@@ -675,23 +675,55 @@ class SmokeTests(unittest.TestCase):
         self.assertTrue(sources[2].startswith("Allo"))
         self.assertIn("По данным агентства [1] и по книге [2], а ещё [3].", texts)
 
-    def test_toc_pages_become_fields(self):
+    def test_toc_is_plain_text_with_right_pages(self):
+        # оглавление - обычный текст: ни полей, ни ссылок, Word ничего не пересчитывает
         from docx.oxml.ns import qn
 
         with tempfile.TemporaryDirectory() as folder:
             source = os.path.join(folder, "work.docx")
             result = os.path.join(folder, "out.docx")
             self.make_work_with_sources().save(source)
+            check_and_format_document(
+                source, os.path.join(PROFILES_FOLDER, "01_inzhenery_budushchego.json"), result)
+            fixed = Document(result)
+        self.assertEqual(list(fixed.element.body.iter(qn("w:instrText"))), [])
+        self.assertEqual(list(fixed.element.body.iter(qn("w:hyperlink"))), [])
+        self.assertIsNone(fixed.settings.element.find(qn("w:updateFields")))
+        texts = [p.text for p in fixed.paragraphs]
+        self.assertIn("Введение	2", texts)
+        self.assertIn("Список литературы	3", texts)
+
+    def test_headings_become_plain_bold_centered_text(self):
+        # «Заголовок 1» даёт в Word стрелочку для сворачивания раздела - делаем обычный абзац
+        from docx.oxml.ns import qn
+
+        document = Document()
+        document.add_paragraph("Оглавление")
+        document.add_paragraph("Введение	2")
+        document.add_paragraph("Глава про опыты	3")
+        document.add_heading("Введение", level=1).paragraph_format.page_break_before = True
+        document.add_paragraph("Текст введения. " * 30)
+        document.add_heading("Глава про опыты", level=1).paragraph_format.page_break_before = True
+        document.add_paragraph("Текст главы. " * 30)
+        document.add_heading("", level=1)  # пустой абзац со стилем заголовка (например, с картинкой)
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "work.docx")
+            result = os.path.join(folder, "out.docx")
+            document.save(source)
             report = check_and_format_document(
                 source, os.path.join(PROFILES_FOLDER, "01_inzhenery_budushchego.json"), result)
             fixed = Document(result)
-        self.assertTrue(any("обновить ли поля" in warning for warning in report["warnings"]))
-        references = [t.text for t in fixed.element.body.iter(qn("w:instrText")) if "PAGEREF" in t.text]
-        self.assertEqual(len(references), 2)
-        bookmarks = [b.get(qn("w:name")) for b in fixed.element.body.iter(qn("w:bookmarkStart"))]
-        for instruction in references:
-            self.assertIn(instruction.split()[1], bookmarks)
-        self.assertIsNotNone(fixed.settings.element.find(qn("w:updateFields")))
+        self.assertIn(16, report["failed"])
+        for p in fixed.paragraphs:
+            self.assertFalse(p.style.name.lower().startswith("heading"), p.text)
+            self.assertNotIn("w:outlineLvl", p._p.xml)
+        for name in ("Введение", "Глава про опыты"):
+            heading = [p for p in fixed.paragraphs if p.text == name][0]
+            self.assertEqual(heading.alignment, WD_ALIGN_PARAGRAPH.CENTER)
+            self.assertTrue(all(run.font.bold for run in heading.runs))
+        texts = [p.text for p in fixed.paragraphs]
+        self.assertIn("Введение	2", texts)
+        self.assertIn("Глава про опыты	3", texts)
 
     def test_presentation_pictures_are_checked(self):
         from PIL import Image

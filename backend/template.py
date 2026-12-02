@@ -8,10 +8,12 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Cm, Pt
 
 from fixes import fix_numbers, insert_title_page
+from layout import analyze_layout
 from title_page import add_title_page, set_page
+from toc_pages import write_toc_pages
 
 WORK_TYPES = {
     "research": {
@@ -210,25 +212,6 @@ def setup_styles(document, profile):
     normal_format.space_before = Pt(0)
     normal_format.space_after = Pt(0)
 
-    for name in ["Heading 1", "Heading 2"]:
-        heading = document.styles[name]
-        heading.font.name = profile["font_name"]
-        heading.font.size = Pt(profile["font_size_pt"])
-        heading.font.bold = True
-        heading.font.italic = False
-        heading.font.color.rgb = RGBColor(0, 0, 0)
-        remove_theme_fonts(heading)
-        heading_format = heading.paragraph_format
-        heading_format.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
-        heading_format.line_spacing = profile["line_spacing"]
-        heading_format.space_before = Pt(0)
-        heading_format.space_after = Pt(0)
-        heading_format.keep_with_next = True
-    document.styles["Heading 1"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    document.styles["Heading 1"].paragraph_format.first_line_indent = Cm(0)
-    document.styles["Heading 2"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    document.styles["Heading 2"].paragraph_format.first_line_indent = Cm(0)
-
     for level in [1, 2]:
         toc = document.styles.add_style("toc " + str(level), WD_STYLE_TYPE.PARAGRAPH)
         toc.base_style = normal
@@ -243,24 +226,21 @@ def add_text(document, text, hints):
     return document.add_paragraph(text if hints else "")
 
 
-def add_chapter(document, text):
-    has_content = len(document.paragraphs) > 0
-    heading = document.add_paragraph(text, style="Heading 1")
-    heading.paragraph_format.page_break_before = has_content
+def add_heading(document, text):
+    # заголовок как у человека: обычный абзац, жирный, по центру
+    heading = document.add_paragraph()
+    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    heading.paragraph_format.first_line_indent = Cm(0)
+    heading.paragraph_format.keep_with_next = True
+    heading.add_run(text).font.bold = True
     return heading
 
 
-def add_field_part(paragraph, kind, instruction=None):
-    run = paragraph.add_run()
-    if instruction is not None:
-        text = OxmlElement("w:instrText")
-        text.set(qn("xml:space"), "preserve")
-        text.text = instruction
-        run._r.append(text)
-        return
-    mark = OxmlElement("w:fldChar")
-    mark.set(qn("w:fldCharType"), kind)
-    run._r.append(mark)
+def add_chapter(document, text):
+    has_content = len(document.paragraphs) > 0
+    heading = add_heading(document, text)
+    heading.paragraph_format.page_break_before = has_content
+    return heading
 
 
 def add_toc(document, entries):
@@ -271,19 +251,8 @@ def add_toc(document, entries):
     toc_heading.paragraph_format.page_break_before = has_content
     toc_heading.runs[0].font.bold = True
 
-    for i, (text, level, page) in enumerate(entries):
-        entry = document.add_paragraph(style="toc " + str(level))
-        if i == 0:
-            add_field_part(entry, "begin")
-            add_field_part(entry, None, ' TOC \\o "1-2" \\h \\z \\u ')
-            add_field_part(entry, "separate")
-        entry.add_run(text + "\t" + str(page))
-        if i == len(entries) - 1:
-            add_field_part(entry, "end")
-
-    update = OxmlElement("w:updateFields")
-    update.set(qn("w:val"), "true")
-    document.settings.element.append(update)
+    for text, level, page in entries:
+        document.add_paragraph(text + "	" + str(page), style="toc " + str(level))
 
 
 def make_chart_png(width=600, height=340):
@@ -431,7 +400,7 @@ def create_template(output_path, profile, plan, title_path=None):
         add_chapter(document, name)
         add_text(document, hint or "Текст главы. Каждая глава начинается с новой страницы.", hints)
         for sub_name in subsections:
-            document.add_paragraph(sub_name, style="Heading 2")
+            add_heading(document, sub_name)
             add_text(document, "Текст подраздела.", hints)
         if i == len(chapters) - 1:
             if plan["picture"]:
@@ -459,5 +428,7 @@ def create_template(output_path, profile, plan, title_path=None):
     if title_path:
         insert_title_page(document, title_path)
     fix_numbers(document, profile)
+    # титульный лист мог занять больше страницы - пересчитываем номера в оглавлении
+    write_toc_pages(document, analyze_layout(document), profile)
     document.save(output_path)
     return output_path
