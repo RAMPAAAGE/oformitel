@@ -75,8 +75,7 @@ def create_work_folders():
     copy_default_profiles()
 
 
-# так встроенные профили назывались в старых версиях; их копии у пользователя дублируют новые.
-# Профиль тезисов больше не нужен: размер и интервал для тезисов теперь есть в каждом профиле
+# старые имена встроенных профилей и ненужный профиль тезисов
 OLD_BUILTIN_FILES = ["gost_7_32.json", "inzhenery_budushchego.json", "03_inzhenery_budushchego_tezisy.json"]
 
 
@@ -94,8 +93,7 @@ def copy_default_profiles():
             continue
         source_path = os.path.join(DEFAULT_PROFILES_FOLDER, file_name)
         destination_path = os.path.join(PROFILES_FOLDER, file_name)
-        # встроенные профили обновляем при каждом запуске, чтобы исправления в новой версии
-        # дошли до пользователя. Но если пользователь сам изменил профиль - не трогаем
+        # встроенные профили обновляем, если пользователь их не менял
         if os.path.isfile(destination_path) and load_profile(destination_path).get("edited"):
             continue
         if os.path.isfile(source_path):
@@ -117,7 +115,7 @@ def get_free_file_name(folder, file_name):
 
 
 def title_page_label(file_name):
-    # «Название работы» — 13.11 00:27; название программа записывает в свойства файла при создании
+    # «Название работы — 13.11 00:27»
     path = os.path.join(OUTPUTS_FOLDER, file_name)
     created = time.strftime("%d.%m %H:%M", time.localtime(os.path.getmtime(path)))
     try:
@@ -179,7 +177,7 @@ def show_main_page(active_tab="document", error="", message="", select_profile="
 
 
 def save_upload(uploaded_file, extension, default_name, limit_size=True):
-    # limit_size: ограничение 5 МБ - только для текста работы, у презентации размер любой
+    # лимит 5 МБ только для документа
     file_name = secure_filename(uploaded_file.filename)
     if not file_name.lower().endswith(extension):
         file_name = default_name
@@ -254,7 +252,6 @@ def get_title_path(title_file):
 
 
 def get_template_plan(form):
-    # настройки шаблона приходят из формы одной строкой JSON
     try:
         plan = json.loads(form.get("plan", ""))
     except ValueError:
@@ -330,7 +327,6 @@ create_work_folders()
 def index():
     message = ""
     active_tab = "document"
-    # после сохранения профиль сразу выбирается в панели «Требования конференции»
     select_profile = request.args.get("select", "")
     if request.args.get("profile_created") == "1":
         message = "Профиль «" + request.args.get("name", "") + "» создан и выбран."
@@ -351,7 +347,6 @@ def style_sheet():
 
 @app.get("/fonts/<path:file_name>")
 def font_file(file_name):
-    # шрифты лежат внутри программы, чтобы она выглядела одинаково и без интернета
     return send_from_directory(os.path.join(TEMPLATES_FOLDER, "fonts"), file_name)
 
 
@@ -388,14 +383,13 @@ def apply_profile():
                                "Заменить старый титульный лист новым или оставить оба?",
                 })
             if title_mode == "skip":
-                title_path = None  # новый не вставляем, остаётся тот, что был в работе
+                title_path = None
 
             output_name = get_free_file_name(OUTPUTS_FOLDER, "formatted_" + input_name)
             output_path = os.path.join(OUTPUTS_FOLDER, output_name)
             result = check_and_format_document(input_path, profile_path, output_path, title_path,
                                                request.form.get("document_type"), title_mode)
         finally:
-            # исходный файл больше не нужен: результат уже сохранён в outputs
             os.remove(input_path)
 
         warnings = result["warnings"]
@@ -484,7 +478,6 @@ def reset_profile():
 
 @app.get("/download/<path:file_name>")
 def download_file(file_name):
-    # имя для сохранения передаём в заголовке: окно программы берёт его оттуда
     name = request.args.get("name") or file_name
     return send_from_directory(OUTPUTS_FOLDER, file_name, as_attachment=True, download_name=name)
 
@@ -568,7 +561,7 @@ def analyze_pptx():
             validate_pptx_file(input_path)
             issues = analyze_presentation(input_path)
         finally:
-            os.remove(input_path)  # презентацию только читаем, хранить её не нужно
+            os.remove(input_path)
         return jsonify({"issues": issues})
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

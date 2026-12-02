@@ -14,8 +14,8 @@ from word_helpers import (
 )
 
 SPACING_ROLES = ["body", "heading", "list", "center", "caption"]
-JUSTIFY_ROLES = ["body", "list"]  # по ширине весь текст, а заголовки - по центру
-LONG_HEADING = 150  # длинный "заголовок" - это обычный текст, которому дали стиль заголовка
+JUSTIFY_ROLES = ["body", "list"]
+LONG_HEADING = 150
 ZERO_SPACE_ROLES = ["body", "list", "heading", "caption"]
 # один и тот же раздел в разных работах называют по-разному
 OTHER_NAMES = {
@@ -59,7 +59,6 @@ def check_font(doc, profile, layout):
 
 
 def check_size(doc, profile, layout):
-    # титульный лист не проверяем: там по правилам бывают крупные буквы
     for p in all_paragraphs(doc, layout, False):
         for run in get_runs(p):
             if run.text.strip():
@@ -79,12 +78,11 @@ def check_spacing(doc, profile, layout):
 
 
 def needed_alignment(p, role):
-    # как должен быть выровнен абзац: заголовки - по центру, текст - по ширине
     if role == "heading" and len(p.text.strip()) <= LONG_HEADING:
         return WD_ALIGN_PARAGRAPH.CENTER
     if role in JUSTIFY_ROLES or role == "heading":
         return WD_ALIGN_PARAGRAPH.JUSTIFY
-    return None  # подписи, картинки и строки по центру не трогаем
+    return None
 
 
 def check_alignment(doc, layout):
@@ -96,7 +94,6 @@ def check_alignment(doc, layout):
 
 
 def check_paragraph_spaces(doc, layout):
-    # интервалы перед и после абзаца - 0; отступы слева и справа - 0 (у списков отступ делает сам Word)
     for p in doc.paragraphs:
         role = get_role(p, layout)
         if role not in ZERO_SPACE_ROLES:
@@ -129,7 +126,6 @@ def check_indent(doc, profile, layout):
     return True
 
 
-# Правильно: на титульном листе и в оглавлении номера нет, со введения - есть.
 
 def is_typed_num(p):
     # абзац, в котором руками набран только номер страницы: "7"
@@ -161,13 +157,11 @@ def find_typed_nums(doc, layout):
 
 
 def is_page_code(text):
-    # код поля "номер страницы" в Word начинается со слова PAGE
     words = (text or "").split()
     return len(words) > 0 and words[0] == "PAGE"
 
 
 def has_page_field(sections, i):
-    # Колонтитул "как в предыдущем разделе" - тогда смотрим предыдущий раздел
     while i > 0 and sections[i].footer.is_linked_to_previous:
         i -= 1
     footer = sections[i].footer
@@ -186,7 +180,7 @@ def check_numbers(doc, layout):
     sections = doc.sections
     intro = layout["first_section"]
     if find_typed_nums(doc, layout):
-        return False  # номера набраны руками - после нумерации будет два номера
+        return False
 
     if intro is None:
         for i in range(len(sections)):
@@ -195,27 +189,25 @@ def check_numbers(doc, layout):
         return True
 
     if intro._p.getprevious() is None:
-        first = 0  # введение в самом начале документа
+        first = 0
     else:
         prev = prev_par(intro)
         if prev is None or not has_sect(prev):
-            return False  # перед введением нет разрыва раздела
+            return False
         first = section_number(intro)
 
     for i, section in enumerate(sections):
         has_number = has_page_field(sections, i)
         if i < first and has_number:
-            return False  # номер стоит на титульном листе или в оглавлении
+            return False
         if i >= first:
             if not has_number or section.different_first_page_header_footer:
                 return False
             if section._sectPr.find(qn("w:pgNumType")) is not None:
-                return False  # нумерация начинается заново
+                return False
     return True
 
 
-# Правильно: между названием и номером стоит табуляция с точками (её делает сам Word),
-# а не точки, набранные руками.
 
 def has_leader(p):
     if 'w:leader="dot"' in p._p.xml:
@@ -229,9 +221,9 @@ def check_toc(doc, layout):
         if text == "":
             continue
         if split_dots(text) is not None:
-            return False  # точки набраны руками
+            return False
         if "\t" not in text and split_space_page(text) is not None:
-            return False  # номер страницы отделён пробелом, а не табуляцией
+            return False
         if "\t" in text and not has_leader(p):
             return False
     return True
@@ -248,7 +240,6 @@ def caption_below(p):
 
 
 def has_caption(p):
-    # подпись может быть строкой внутри абзаца с картинкой или в следующем абзаце
     for line in p.text.split("\n"):
         if is_caption(line):
             return True
@@ -256,7 +247,6 @@ def has_caption(p):
 
 
 def is_table_picture(p):
-    # таблица, вставленная картинкой: подпись "Таблица 1" в том же абзаце или строкой выше
     for line in p.text.split("\n"):
         if is_table_caption(line):
             return True
@@ -281,7 +271,6 @@ def check_captions(doc, layout):
 
 
 def text_tables(doc, layout):
-    # таблицы основного текста: таблицу на титульном листе (её делают для разметки) не считаем
     title = set(layout["title_el"])
     result = []
     for table in doc.tables:
@@ -328,11 +317,10 @@ def new_page(p):
         prev = Paragraph(element, p._parent)
         if prev.text.strip() != "" or has_picture(prev):
             return False
-    return True  # перед абзацем ничего нет - это первая страница
+    return True
 
 
 def title_runs(p):
-    # если в абзаце после названия идёт текст, берём куски до первого переноса строки
     runs = get_runs(p)
     if "\n" not in p.text:
         return runs
@@ -359,9 +347,9 @@ def check_themes(layout):
 
 
 def punct_work(doc, layout, apply=False):
-    # apply=True - сразу вносит правки. Возвращает список «было -> стало»
+    # apply=True - сразу вносит правки
     changes = []
-    biblio = False  # список литературы оформляется по своим правилам, его не трогаем
+    biblio = False
     prev_dot = None
     for p in doc.paragraphs:
         if p._p in layout["theme_el"] and clean(p.text.split("\n")[0]) in BIBLIO:
@@ -370,7 +358,7 @@ def punct_work(doc, layout, apply=False):
             continue
         role = get_role(p, layout)
         nodes, text = get_nodes(p)
-        long_heading = role == "heading" and len(text.strip()) > 100  # текст, которому дали стиль заголовка
+        long_heading = role == "heading" and len(text.strip()) > 100
         if role in ("body", "list") or long_heading:
             edits, prev_dot = find_edits(text, role == "list", not has_picture(p), prev_dot)
         elif p._p in layout["theme_el"]:
@@ -395,7 +383,6 @@ def cm_text(value):
 
 
 def margins_description(doc, profile):
-    # например: "левое 2 → 3 см, правое 2 → 1,5 см"
     section = doc.sections[0]
     sides = [
         ("верхнее", section.top_margin, profile["margin_top_cm"]),
@@ -465,7 +452,6 @@ def referenced_numbers(text, word_start):
 
 
 def missing_references(doc, layout):
-    # на каждый рисунок и таблицу в тексте должна быть ссылка: "(рис. 2)", "в таблице 1"
     text = ""
     for p in doc.paragraphs:
         if get_role(p, layout) in ("body", "list"):
@@ -473,7 +459,7 @@ def missing_references(doc, layout):
     pictures = 0
     for p in doc.paragraphs:
         if p._p not in layout["title_el"] and has_picture(p) and not is_table_picture(p):
-            pictures += 1  # таблица, вставленная картинкой, - это таблица, а не рисунок
+            pictures += 1
     on_pictures = referenced_numbers(text, "рис")
     on_tables = referenced_numbers(text, "табл")
     missing = []

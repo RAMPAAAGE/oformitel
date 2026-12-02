@@ -516,7 +516,7 @@ class SmokeTests(unittest.TestCase):
             with open(first, "wb") as file:
                 file.write(make_badly_formatted_docx().read())
             profile = os.path.join(PROFILES_FOLDER, "01_inzhenery_budushchego.json")
-            check_and_format_document(first, profile, second)  # первый раз исправляем
+            check_and_format_document(first, profile, second)
 
             with open(second, "rb") as file:
                 response = self.client.post(
@@ -569,12 +569,12 @@ class SmokeTests(unittest.TestCase):
         self.assertIn("Слишком длинный текст на слайде", issue_types)
 
     def test_heading_theme_font_becomes_times_and_centered(self):
-        # У стиля «Заголовок 1» в Word стоит «шрифт темы» (Calibri Light) - он главнее обычного шрифта
+        # у стиля «Заголовок 1» стоит «шрифт темы», он главнее обычного
         from word_helpers import get_font
 
         document = Document()
         heading = document.add_heading("Введение", level=1)
-        document.styles["Heading 1"].font.name = "Times New Roman"  # на вид Times, но тема всё равно перебивает
+        document.styles["Heading 1"].font.name = "Times New Roman"
         document.add_paragraph("Текст работы. " * 20)
         self.assertNotEqual(get_font(heading.runs[0], heading), "Times New Roman")
 
@@ -670,10 +670,9 @@ class SmokeTests(unittest.TestCase):
             self.assertIn(15, report["failed"])
             texts = [p.text for p in Document(result).paragraphs]
         sources = texts[-3:]
-        self.assertTrue(sources[0].startswith("Агентство"))  # сначала русские по алфавиту
+        self.assertTrue(sources[0].startswith("Агентство"))
         self.assertTrue(sources[1].startswith("Петров"))
-        self.assertTrue(sources[2].startswith("Allo"))  # иностранные - в конце
-        # было: 1 - Петров, 2 - Агентство; стало: 1 - Агентство, 2 - Петров
+        self.assertTrue(sources[2].startswith("Allo"))
         self.assertIn("По данным агентства [1] и по книге [2], а ещё [3].", texts)
 
     def test_toc_pages_become_fields(self):
@@ -710,12 +709,12 @@ class SmokeTests(unittest.TestCase):
         good.shapes.add_picture(picture(1600, 900), Inches(1), Inches(2), Inches(8), Inches(4.5))
         bad = presentation.slides.add_slide(presentation.slide_layouts[5])
         bad.shapes.title.text = "Плохие картинки"
-        bad.shapes.add_picture(picture(100, 100), Inches(0), Inches(1), Inches(6), Inches(3))  # мутная и растянута
-        bad.shapes.add_picture(picture(800, 800), Inches(8), Inches(5), Inches(4), Inches(4))  # за краем
+        bad.shapes.add_picture(picture(100, 100), Inches(0), Inches(1), Inches(6), Inches(3))
+        bad.shapes.add_picture(picture(800, 800), Inches(8), Inches(5), Inches(4), Inches(4))
         run = bad.shapes.add_textbox(Inches(1), Inches(6), Inches(8), Inches(1)).text_frame.paragraphs[0].add_run()
         run.text = "Очень мелкий текст, который никто не прочитает"
         run.font.size = Pt(9)
-        presentation.slides.add_slide(presentation.slide_layouts[6])  # пустой слайд
+        presentation.slides.add_slide(presentation.slide_layouts[6])
 
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "pictures.pptx")
@@ -723,13 +722,12 @@ class SmokeTests(unittest.TestCase):
             issues = analyze_presentation(path)
 
         found = [(issue["slide_number"], issue["issue_type"]) for issue in issues]
-        self.assertNotIn(1, [number for number, _ in found])  # к хорошему слайду замечаний нет
+        self.assertNotIn(1, [number for number, _ in found])
         for issue_type in ["Размытая картинка", "Картинка растянута", "Выходит за край слайда", "Мелкий шрифт"]:
             self.assertIn((2, issue_type), found)
         self.assertIn((3, "Пустой слайд"), found)
 
     def test_big_presentation_is_not_limited(self):
-        # ограничение 5 МБ - только для текста работы, презентация может быть любого размера
         from PIL import Image
         from pptx.util import Inches
 
@@ -751,7 +749,7 @@ class SmokeTests(unittest.TestCase):
         self.assertIn("issues", response.get_json())
 
     def test_new_word_alignment_names_do_not_crash(self):
-        # новые Word и Google Docs пишут выравнивание "start" вместо "left"
+        # выравнивание "start" вместо "left"
         from docx.oxml.ns import qn
 
         document = Document()
@@ -764,7 +762,7 @@ class SmokeTests(unittest.TestCase):
             document.save(source)
             report = check_and_format_document(
                 source, os.path.join(PROFILES_FOLDER, "01_inzhenery_budushchego.json"), os.path.join(folder, "out.docx"))
-        self.assertIn(11, report["failed"])  # текст не по ширине - нашли и исправили, а не упали
+        self.assertIn(11, report["failed"])
 
     def test_sources_stop_before_appendix(self):
         from biblio import find_biblio

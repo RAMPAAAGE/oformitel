@@ -37,7 +37,6 @@ STOP_END = CONJ + PREPS
 # правка - это кортеж (начало, конец, новый_текст): кусок text[начало:конец] заменяется на новый_текст
 
 def get_nodes(p):
-    # перенос строки и табуляция тоже занимают 1 символ
     items = []
 
     def walk(el):
@@ -70,7 +69,6 @@ def set_text(el, text):
 
 
 def put_text(nodes, pos, new):
-    # вставка: кладём в кусок, который стоит слева, чтобы шрифт остался тем же
     near = [n for n in nodes if n[0].tag == W_T and n[1] <= pos <= n[2]]
     if not near:
         return
@@ -102,7 +100,6 @@ def apply_edits(nodes, edits):
 
 
 def make_changes(text, edits):
-    # правки рядом друг с другом показываем одной строкой «было → стало»
     groups = []
     for edit in edits:
         if groups and edit[0] - groups[-1][-1][1] <= 30:
@@ -189,7 +186,6 @@ def token_at(text, i):
 
 
 def is_latin(ch):
-    # латинская буква a-z (в русском тексте так обычно пишут код и имена файлов)
     return "a" <= ch.lower() <= "z"
 
 
@@ -234,7 +230,7 @@ def space_before(text):
         if ch == "." and (text[i + 1:i + 2] == "." or text[i - 2:i - 1] == "."):
             continue
         if ch == "." and text[i + 1:i + 2].isalnum():
-            continue  # ".docx", ".exe" - это расширение файла, пробел перед ним нужен
+            continue
         a = i
         while a > 0 and text[a - 1] == " ":
             a -= 1
@@ -250,7 +246,7 @@ def no_space_after(text):
         if ch not in ",;:!?." or is_link(token_at(text, i)):
             continue
         if ch == ":" and is_latin(text[i - 1]) and is_latin(nxt):
-            continue  # "w:p" - имя тега в коде, а не двоеточие в предложении
+            continue
         letter_next = nxt.isalpha() or (nxt in "«“\"" and text[i + 2:i + 3].isalpha())
         if not letter_next:
             continue
@@ -269,7 +265,6 @@ def repeated_marks(text):
             j = i
             while j < len(text) and text[j] == ch:
                 j += 1
-            # "../папка" - путь к файлу, а не лишняя точка
             if j - i >= 2 and (ch != "." or j - i == 2) and not is_link(token_at(text, i)):
                 found.append((i + 1, j, ""))
             i = j
@@ -504,7 +499,6 @@ def find_edits(text, is_list, check_end, prev_dot):
 
 
 def is_extra_dot(edit, result):
-    # не ставим точку, если правка на этом месте уже кончается точкой ("т.д.")
     start, end, new = edit
     if new != "." or start != end or not result:
         return False

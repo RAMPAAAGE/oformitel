@@ -1,5 +1,4 @@
-/* Шрифт Golos Text лежит внутри программы (папка fonts), поэтому выглядит одинаково и без интернета.
-   Он используется везде: в заголовках, кнопках, ссылках и полях. */
+/* шрифт лежит внутри программы, чтобы работать без интернета */
 @font-face { font-family: "Golos Text"; font-weight: 400; font-display: swap; src: url("/fonts/golos-text-cyrillic-400.woff2") format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: "Golos Text"; font-weight: 500; font-display: swap; src: url("/fonts/golos-text-cyrillic-500.woff2") format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: "Golos Text"; font-weight: 600; font-display: swap; src: url("/fonts/golos-text-cyrillic-600.woff2") format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
@@ -9,7 +8,7 @@
 @font-face { font-family: "Golos Text"; font-weight: 600; font-display: swap; src: url("/fonts/golos-text-latin-600.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2190-2193; }
 @font-face { font-family: "Golos Text"; font-weight: 700; font-display: swap; src: url("/fonts/golos-text-latin-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2190-2193; }
 
-/* Светлая тема. Все цвета - здесь, ниже в правилах только переменные. */
+/* светлая тема */
 :root {
   color-scheme: light;
   --bg: #f6f7f9;
@@ -45,7 +44,7 @@
   --shadow: rgba(32, 39, 51, 0.12);
 }
 
-/* Тёмная тема: те же переменные, другие значения */
+/* тёмная тема */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #12151b;
@@ -90,8 +89,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
 
-/* Верхняя полоса окна (только в программе, в браузере её нет).
-   Её можно тянуть мышкой, как обычный заголовок окна. Справа - системные кнопки окна. */
+/* верхняя полоса окна (только в программе) */
 .titlebar { display: none; }
 .desktop-app .titlebar {
   position: fixed;
@@ -137,7 +135,6 @@ h1 { margin: 0; padding-right: 170px; color: var(--ink); font-size: clamp(30px, 
 h2 { margin: 0 0 22px; font-size: 23px; font-weight: 700; letter-spacing: -0.02em; }
 .intro { max-width: 690px; margin: 12px 0 28px; color: var(--muted); line-height: 1.55; }
 
-/* переключатель светлой и тёмной темы в правом верхнем углу */
 button.theme-toggle {
   position: absolute;
   top: 52px;
@@ -171,7 +168,6 @@ button.theme-toggle:hover { background: var(--soft); }
   cursor: pointer;
 }
 .tab-button.active { color: var(--link); border-bottom-color: var(--accent); }
-/* синий текст на синем фоне не читается */
 .tab-button:hover { background: var(--accent-hover); color: var(--on-accent); }
 .tab-page { display: none; }
 .tab-page.active { display: block; }
@@ -197,7 +193,7 @@ input, select, button {
 }
 input::placeholder { color: var(--muted); }
 
-/* своя кнопка выбора файла: настоящий input прозрачный и лежит поверх неё */
+/* своя кнопка выбора файла, настоящий input прозрачный поверх неё */
 .file-picker {
   position: relative;
   display: flex;
@@ -277,7 +273,7 @@ button.danger:hover { background: var(--danger-bg); }
 .steps ol { margin: 0; padding-left: 20px; color: var(--ink-2); line-height: 1.55; }
 .steps li + li { margin-top: 6px; }
 
-/* предпросмотр титульного листа: уменьшенный лист A4 (бумага - белая в любой теме) */
+/* предпросмотр титульного листа */
 .title-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: start; }
 .sheet {
   position: sticky;
@@ -300,7 +296,6 @@ button.danger:hover { background: var(--danger-bg); }
 .sheet-people { margin-left: 46%; text-align: left; }
 .sheet-city { margin-top: 14px !important; text-align: center; font-weight: 700; }
 
-/* группа участников и глава шаблона - рамка вокруг связанных полей */
 .group { margin-top: 12px; padding: 4px 16px 14px; border: 1px dashed var(--field); border-radius: 8px; }
 .group .grid label, .group > label { font-weight: 600; font-size: 14px; }
 .chapter { padding-top: 14px; }
@@ -308,7 +303,6 @@ button.remove-group { width: auto; min-height: 30px; margin: 10px 0 0; padding: 
 button.remove-group:hover, button.remove-chapter:hover { background: var(--danger-bg); color: var(--err-text); }
 button.remove-chapter { width: 44px; flex: 0 0 44px; margin: 0; background: var(--soft); color: var(--ink-2); font-size: 20px; }
 
-/* галочки конструктора шаблона */
 .checks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 4px; }
 label.check { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; cursor: pointer; }
 label.check input { width: 18px; min-height: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
@@ -317,7 +311,6 @@ label.check input { width: 18px; min-height: 18px; height: 18px; margin: 0; acce
 .chapter .subsections { margin: 8px 0 0 24px; }
 .chapter .add-subsection { margin-left: 24px; }
 
-/* подсказка при наведении: значок «?» и всплывающий текст */
 .tip {
   position: relative;
   display: inline-flex;
@@ -353,7 +346,6 @@ label.check input { width: 18px; min-height: 18px; height: 18px; margin: 0; acce
   box-shadow: 0 6px 18px var(--shadow);
 }
 
-/* общий выбор требований конференции над вкладками */
 .profile-bar { margin: 0 0 20px; padding: 14px 18px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .profile-bar label { margin: 0 0 8px; }
 .profile-bar-row { display: flex; align-items: center; gap: 16px; }
@@ -362,11 +354,9 @@ label.check input { width: 18px; min-height: 18px; height: 18px; margin: 0; acce
 .profile-bar label[for="template_type"] { margin-top: 14px; }
 .type-heading { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
 
-/* «нет титульного листа»: две кнопки рядом */
 .choice p { margin: 0 0 12px; }
 .choice button { width: auto; margin: 0 8px 0 0; padding: 10px 18px; }
 
-/* сообщение «файл сохранён» внизу окна */
 .toast {
   position: fixed;
   left: 50%;
@@ -390,7 +380,6 @@ label.check input { width: 18px; min-height: 18px; height: 18px; margin: 0; acce
 .profile-head h2 { margin: 0; }
 .profile-head button { width: auto; margin: 0; padding: 10px 16px; }
 
-/* предпросмотр оглавления в конструкторе шаблона */
 .outline { position: sticky; top: 20px; padding: 18px 18px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 .outline-label { margin: 0 0 10px; font-weight: 700; }
 .outline ol { margin: 0 0 12px; padding: 0; list-style: none; font-family: "Times New Roman", serif; font-size: 15px; line-height: 1.5; }

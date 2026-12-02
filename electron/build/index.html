@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Оформитель документов</title>
   <script>
-    // Тема выставляется до отрисовки, чтобы при запуске не мигал светлый экран.
-    // Без сохранённого выбора берётся тема системы.
+    // тему ставим до отрисовки, чтобы не мигал светлый экран
     (function () {
       var theme = null;
       try {
@@ -18,7 +17,6 @@
         theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       }
       document.documentElement.setAttribute("data-theme", theme);
-      // в программе (а не в браузере) рисуем свою верхнюю полосу окна
       if (window.desktop) {
         document.documentElement.classList.add("desktop-app");
         if (window.desktop.platform === "darwin") {
@@ -462,7 +460,7 @@
       return "";
     }
 
-    // Открыт профиль из панели сверху. Пустое значение profile_file - создаётся новый профиль.
+    // пустой profile_file - новый профиль
     function fillProfileForm() {
       var file = profileSelect.value;
       var data = newProfile;
@@ -484,7 +482,6 @@
       document.getElementById("cancel-new-profile").hidden = true;
       var save = document.getElementById("save-profile-button");
       save.textContent = "Сохранить изменения";
-      // пока ничего не изменено, сохранять нечего - так профиль не перезапишется случайно
       save.disabled = true;
     }
 
@@ -525,7 +522,6 @@
     fillProfileForm();
 
 
-    // стандартная кнопка выбора файла на английской системе пишет "Choose File"
     function connectFilePicker(input) {
       var nameBox = input.parentNode.querySelector(".file-name");
       function update() {
@@ -536,7 +532,7 @@
         }
       }
       input.addEventListener("change", update);
-      // событие reset приходит до очистки формы, поэтому обновляем подпись чуть позже
+      // reset приходит до очистки формы
       input.form.addEventListener("reset", function () { setTimeout(update, 0); });
     }
 
@@ -561,7 +557,6 @@
       box.appendChild(make("p", text, "notice " + kind));
     }
 
-    // В окне программы файл сохраняется в «Загрузки» и сразу открывается, поэтому кнопка - «Открыть».
     function downloadLink(url, text, fileName) {
       var link = make("a", window.desktop ? text.replace("Скачать", "Открыть") : text);
       link.href = url;
@@ -655,7 +650,6 @@
         var create = make("button", "Создать титульный лист");
         create.type = "button";
         create.addEventListener("click", function () {
-          // после создания листа работа оформится сама (см. обработчик формы титульного листа)
           waitingForTitle = true;
           document.getElementById("title-continue").hidden = false;
           showTab("title_page");
@@ -727,11 +721,10 @@
       }
     }
 
-    // extra - ответ на вопрос программы (без титульного листа, что делать со вторым титульным листом)
+    // extra - ответ на вопрос про титульный лист
     function sendDocument(extra) {
       sendForm(docForm, function (data) {
         showDocResult(data);
-        // пока программа ждёт ответа на вопрос, выбранный файл не сбрасываем
         if (!data.error && !data.correct && !data.no_title && !data.two_titles) {
           docForm.reset();
         }
@@ -754,7 +747,6 @@
     var titleForm = document.getElementById("title-form");
     var titleResult = document.getElementById("title-result");
 
-    // Кнопки «+» копируют первую строку (или первую группу) и очищают в копии поля.
     function addRemoveButton(box, className, title) {
       var removeButton = make("button", "×", className);
       removeButton.type = "button";
@@ -824,7 +816,7 @@
       return result;
     }
 
-    // те же строки, что программа запишет в Word (см. people_lines в title_page.py)
+    // те же строки, что в people_lines (title_page.py)
     function peopleLines() {
       var lines = [];
       var count = 0;
@@ -935,7 +927,6 @@
 
     function addChapter(chapter) {
       var box = make("div", "", "group chapter");
-      // подсказка «что писать в разделе» уходит в шаблон вместе с названием
       box.dataset.hint = chapter.hint || "";
       var row = make("div", "", "person-row");
       var input = make("input", "", "chapter-name");
@@ -984,7 +975,6 @@
     }
 
     typeSelect.addEventListener("change", function () {
-      // другой тип работы - другая стандартная структура
       myTemplateSelect.value = "";
       document.getElementById("delete-my-template").hidden = true;
       applyWorkType();
@@ -1059,7 +1049,6 @@
       return null;
     }
 
-    // Мой шаблон: тип работы, главы и галочки - как были сохранены
     function loadMyTemplate() {
       var saved = findMyTemplate(myTemplateSelect.value);
       document.getElementById("delete-my-template").hidden = !saved;
@@ -1198,7 +1187,7 @@
         table.appendChild(head);
         for (var j = 0; j < data.issues.length; j++) {
           var row = make("tr");
-          // номер 0 - замечание ко всей презентации, а не к одному слайду
+          // 0 - замечание ко всей презентации
           var slideNumber = data.issues[j].slide_number;
           row.appendChild(make("td", slideNumber > 0 ? String(slideNumber) : "все", "slide-number"));
           row.appendChild(make("td", data.issues[j].issue_type));
@@ -1208,7 +1197,7 @@
         pptxResult.appendChild(table);
       });
     });
-    // Хранилище браузера может быть недоступно - тогда просто ничего не запоминаем.
+    // хранилище может быть недоступно - тогда ничего не запоминаем
     function remembered(key) {
       try {
         return localStorage.getItem(key);
@@ -1221,7 +1210,6 @@
       try {
         localStorage.setItem(key, value);
       } catch (error) {
-        // ничего страшного: при следующем запуске поля будут пустыми
       }
     }
 
@@ -1235,7 +1223,6 @@
       remember("profile", profileChoice.value);
       profileSelect.value = profileChoice.value;
       fillProfileForm();
-      // у каждой конференции свой обычный тип работы; его можно поменять рядом
       for (var j = 0; j < profiles.length; j++) {
         var type = profiles[j].data.document_type;
         if (profiles[j].file === profileChoice.value && workTypes[type]) {
@@ -1261,7 +1248,6 @@
     profileChoice.addEventListener("change", applyProfile);
     applyProfile();
 
-    // поля титульного листа, которые обычно не меняются от работы к работе
     var keptTitleFields = ["organization", "group_0_who", "group_0_school", "supervisor_position", "supervisor_name", "city"];
 
     function rememberTitleFields() {

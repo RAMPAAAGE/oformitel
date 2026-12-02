@@ -69,7 +69,6 @@ def load_profile(path):
 
 
 def list_profiles(folder="profiles"):
-    # для выпадающих списков и для формы изменения профиля: имя файла и все настройки
     if not os.path.isdir(folder):
         return []
     profiles = []
@@ -108,12 +107,10 @@ def make_profile(name, font_name, font_size_pt, line_spacing, first_line_indent_
 
 
 def profile_for_type(profile, document_type):
-    # тип работы выбран в программе: обязательные разделы берём по нему, а не из профиля
     if document_type in DOCUMENT_TYPES:
         profile["document_type"] = document_type
         profile["structure"] = DOCUMENT_TYPES[document_type]
     if profile.get("document_type") == "theses":
-        # у тезисов свой размер шрифта и интервал (у «Инженеров будущего» - 12 пт и одинарный)
         profile["font_size_pt"] = profile.get("thesis_font_size_pt", 12)
         profile["line_spacing"] = profile.get("thesis_line_spacing", 1.0)
     return profile
@@ -139,7 +136,6 @@ def update_profile(path, **values):
     if not os.path.isfile(path):
         raise ValueError("Профиль не найден.")
     profile = make_profile(**values)
-    # отметка нужна, чтобы при запуске программа не заменила изменённый встроенный профиль стандартным
     profile["edited"] = True
     save_profile(profile, path)
     return path

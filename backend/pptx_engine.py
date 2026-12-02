@@ -4,15 +4,13 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.util import Emu
 
-# Если текста на слайде больше, чем это число символов, считаем,
-# что текста слишком много и его стоит сократить.
 MAX_CHARACTERS_PER_SLIDE = 400
-MIN_PICTURE_DPI = 72  # меньше - на проекторе картинка будет размытой
-MAX_STRETCH = 0.06  # картинка растянута, если пропорции отличаются больше чем на 6%
-EDGE_TOLERANCE = Emu(91440)  # 0,1 дюйма: чуть-чуть за краем - не считаем
-MIN_FONT_SIZE_PT = 12  # мельче с последнего ряда не прочитать
-SHORT_TEXT = 25  # короткие подписи и номера слайдов бывают мелкими - их не считаем
-MAX_FONTS = 3  # больше трёх разных шрифтов - презентация выглядит пёстро
+MIN_PICTURE_DPI = 72  # меньше - картинка размытая
+MAX_STRETCH = 0.06
+EDGE_TOLERANCE = Emu(91440)  # 0,1 дюйма
+MIN_FONT_SIZE_PT = 12
+SHORT_TEXT = 25
+MAX_FONTS = 3
 
 
 def validate_pptx_file(file_path):
@@ -26,7 +24,6 @@ def validate_pptx_file(file_path):
 
 
 def get_slide_title(slide):
-    # Не у каждого слайда есть заголовок (например, у слайда с одной картинкой).
     if slide.shapes.title is None:
         return ""
 
@@ -79,7 +76,6 @@ def add_issue(issues_list, slide_number, issue_type, details):
 
 
 def all_shapes(shapes):
-    # фигуры слайда вместе с теми, что лежат внутри групп
     result = []
     for shape in shapes:
         result.append(shape)
@@ -89,7 +85,6 @@ def all_shapes(shapes):
 
 
 def is_picture(shape):
-    # обычная картинка или картинка, вставленная в рамку макета
     try:
         shape.image
     except (AttributeError, ValueError):
@@ -105,7 +100,6 @@ def check_picture_quality(slide_number, shape, issues_list):
     width_px, height_px = shape.image.size
     if not shape.width or not shape.height or not width_px or not height_px:
         return
-    # часть картинки могли обрезать - считаем только видимую часть
     visible_w = 1 - shape.crop_left - shape.crop_right
     visible_h = 1 - shape.crop_top - shape.crop_bottom
     if visible_w <= 0 or visible_h <= 0:
@@ -129,7 +123,6 @@ def check_picture_quality(slide_number, shape, issues_list):
 
 
 def check_off_slide(slide_number, shape, slide_width, slide_height, issues_list):
-    # фигура вылезает за край слайда - на показе её часть будет не видна
     if shape.left is None or shape.width is None:
         return
     if (shape.left < -EDGE_TOLERANCE or shape.top < -EDGE_TOLERANCE
@@ -194,7 +187,7 @@ def analyze_presentation(file_path):
             if is_picture(shape):
                 pictures += 1
                 check_picture_quality(slide_number, shape, issues_list)
-        for shape in slide.shapes:  # у фигур внутри группы свои координаты, их не проверяем
+        for shape in slide.shapes:
             check_off_slide(slide_number, shape, slide_width, slide_height, issues_list)
 
         sizes = small_font_sizes(shapes)

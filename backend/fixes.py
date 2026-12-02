@@ -21,7 +21,6 @@ from word_helpers import (
 
 def apply_margins(doc, profile):
     for section in doc.sections:
-        # лист A4; у альбомных страниц ширина больше высоты, это сохраняем
         if section.page_width is not None and section.page_height is not None \
                 and section.page_width > section.page_height:
             section.page_width, section.page_height = Cm(29.7), Cm(21)
@@ -34,7 +33,6 @@ def apply_margins(doc, profile):
 
 
 def apply_font(doc, profile):
-    # сначала шрифт по умолчанию и в стилях (заголовки берут шрифт из стиля), потом в самом тексте
     font = profile["font_name"]
     defaults = doc.styles.element.find(qn("w:docDefaults"))
     if defaults is not None and defaults.find(qn("w:rPrDefault")) is not None:
@@ -135,7 +133,7 @@ def remove_typed_nums(doc):
             strip_trailing_num(p)
         elif has_sect(p._p) or page_breaks(p._p):
             for t in p._p.iter(qn("w:t")):
-                t.text = ""  # разрыв оставляем, число убираем
+                t.text = ""
         else:
             p._p.getparent().remove(p._p)
 
@@ -157,8 +155,7 @@ def add_page_field(p, profile):
 
 
 def clear_footer(footer):
-    # удаляем всё, включая блок w:sdt от Word, и оставляем один пустой абзац,
-    # иначе номер страницы задвоится
+    # удаляем всё, иначе номер страницы задвоится
     element = footer._element
     for child in list(element):
         element.remove(child)
@@ -181,11 +178,10 @@ def find_sect_props(p):
         found = get_sect(element)
         if found is not None:
             return found
-    return p._p.getparent().find(qn("w:sectPr"))  # последний раздел документа
+    return p._p.getparent().find(qn("w:sectPr"))
 
 
 def remove_breaks_before(p):
-    # ручные разрывы страницы перед абзацем убираем: их заменит разрыв раздела
     for element in p._p.itersiblings(preceding=True):
         if element.tag != qn("w:p"):
             break
@@ -197,7 +193,6 @@ def remove_breaks_before(p):
 
 
 def add_section_break(p):
-    # отдельный раздел нужен, чтобы у него был свой колонтитул
     if p._p.getprevious() is None:
         return
     prev = prev_par(p)
@@ -207,12 +202,11 @@ def add_section_break(p):
     remove_breaks_before(p)
     props = find_sect_props(p)
     new_props = copy.deepcopy(props)
-    # первый раздел не должен ссылаться на колонтитулы второго
     for tag in ["w:headerReference", "w:footerReference", "w:titlePg", "w:type"]:
         for element in new_props.findall(qn(tag)):
             new_props.remove(element)
     for element in props.findall(qn("w:type")):
-        props.remove(element)  # раздел со введением всегда с новой страницы
+        props.remove(element)
 
     if prev is None:
         prev = OxmlElement("w:p")
@@ -241,12 +235,12 @@ def fix_numbers(doc, profile):
     for i, section in enumerate(doc.sections):
         section.footer.is_linked_to_previous = False
         if i < first:
-            clear_footer(section.footer)  # титульный лист и оглавление
+            clear_footer(section.footer)
         else:
             write_number(section.footer, profile)
             section.different_first_page_header_footer = False
             for element in section._sectPr.findall(qn("w:pgNumType")):
-                section._sectPr.remove(element)  # убираем "начать нумерацию заново"
+                section._sectPr.remove(element)
 
 
 def dots_to_tab(p):
@@ -272,8 +266,6 @@ def fix_toc(doc):
         if p.text.strip() == "":
             continue
         dots_to_tab(p)
-        # У строки оглавления не должно быть старого отступа:
-        # иначе табуляция выходит за край строки и номер страницы переносится вниз.
         p.paragraph_format.left_indent = Cm(0)
         p.paragraph_format.right_indent = Cm(0)
         p.paragraph_format.first_line_indent = Cm(0)
@@ -286,7 +278,7 @@ def add_captions(doc, profile):
     number = 0
     for p in list(doc.paragraphs):
         if p._p in layout["title_el"] or not has_picture(p) or is_table_picture(p):
-            continue  # у таблицы-картинки своя подпись "Таблица N", "Рис." ей не нужен
+            continue
         number += 1
         if has_caption(p):
             continue
@@ -303,7 +295,6 @@ def add_captions(doc, profile):
         run.font.size = Pt(profile["font_size_pt"])
 
         if p.text.strip() == "":
-            # центрируем только абзац с одной картинкой, абзац с текстом не трогаем
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.keep_with_next = True
 
@@ -346,7 +337,6 @@ def set_run_style(p, bold, size, upper=False):
 
 
 def title_weight(p):
-    # чем "заметнее" строка, тем вероятнее, что это название работы
     size = 0
     bold = False
     for run in p.runs:
@@ -357,9 +347,6 @@ def title_weight(p):
 
 
 def format_title(doc, profile):
-    # Название работы - строка по центру с самым крупным (жирным, заглавным) шрифтом.
-    # Выше него - организация, ниже не по центру - участники и руководители,
-    # последняя строка по центру - город и год. Остальные строки (например, «Секция ...») не трогаем.
     size = profile["font_size_pt"]
     lines = []
     for p in analyze_layout(doc)["title"]:
@@ -390,8 +377,6 @@ def format_title(doc, profile):
 
 
 def remove_title_page(doc):
-    # удаляем всё от начала документа до последней строки старого титульного листа
-    # (вместе с таблицами и картинками на нём)
     title = analyze_layout(doc)["title"]
     if not title:
         return
@@ -412,7 +397,6 @@ def insert_title_page(doc, title_path):
         if element.tag != qn("w:sectPr"):
             new_elements.append(copy.deepcopy(element))
 
-    # пустые абзацы в начале (место под титульный лист) убираем, чтобы не было пустой страницы
     while len(body) > 1 and body[0].tag == qn("w:p"):
         first = Paragraph(body[0], doc._body)
         if first.text.strip() != "" or has_picture(first) or has_sect(body[0]):
@@ -427,7 +411,7 @@ def insert_title_page(doc, title_path):
     if first_old.tag == qn("w:p"):
         target = first_old
     else:
-        for node in first_old.iter(qn("w:p")):  # документ начинается с таблицы
+        for node in first_old.iter(qn("w:p")):
             target = node
             break
     if target is not None:

@@ -15,7 +15,7 @@ KNOWN_TITLES = [
     "бизнес-модель", "операционный план", "финансовая модель",
 ]
 TOC_NAMES = ["оглавление", "содержание"]
-TITLE_LIMIT = 80  # титульный лист ищем только среди первых 80 абзацев (с пустыми строками)
+TITLE_LIMIT = 80
 
 
 def find_toc_intro(paragraphs):
@@ -26,7 +26,7 @@ def find_toc_intro(paragraphs):
         if toc is None and name in TOC_NAMES:
             toc = i
         if name == "введение" and not is_toc_style(p) and (toc is None or i > toc):
-            intro = i  # берём последнее "Введение": первое может быть строкой оглавления
+            intro = i
     return toc, intro
 
 
@@ -50,14 +50,12 @@ def find_title(paragraphs, toc, intro):
     for p in title:
         if p.text.strip():
             return title
-    return []  # на "титульном листе" нет ни одной буквы - значит, это не он
+    return []
 
 
 def find_toc_entries(paragraphs, toc, intro):
     end = intro
     if end is None and toc is not None:
-        # введения нет - оглавление кончается на первом разрыве страницы, разрыве раздела
-        # (его ставит сама программа при нумерации) или на первом заголовке Word
         for i in range(toc + 1, len(paragraphs)):
             p = paragraphs[i]
             if page_breaks(p._p) or break_before(p) or is_heading_style(p):
@@ -85,8 +83,6 @@ def get_toc_titles(entries):
 
 
 def looks_like_heading(paragraphs, i):
-    # похоже на заголовок без стиля: короткая строка, перед ней пустая строка,
-    # а после неё длинный абзац текста
     p = paragraphs[i]
     text = p.text.strip()
     if text == "" or "\n" in text or len(text) > 70 or len(text.split()) > 8:
@@ -121,20 +117,18 @@ def shares_word(text, beginnings):
 
 
 def find_themes(paragraphs, title_el, toc_el, toc_titles, intro):
-    # заголовки разделов ("темы"): по стилю Word, по известным словам и по оглавлению
     themes = []
     found = []
     for p in paragraphs:
         if p._p in title_el or p._p in toc_el:
             continue
-        name = clean(p.text.split("\n")[0])  # заголовок может быть в одном абзаце с текстом
+        name = clean(p.text.split("\n")[0])
         if name == "":
             continue
         if is_top_heading(p) or name in KNOWN_TITLES or name in toc_titles:
             themes.append(p)
             found.append(name)
 
-    # названия из оглавления, которые в тексте записаны чуть по-другому
     lost = [name for name in toc_titles if name not in found]
     if lost and intro is not None:
         beginnings = word_beginnings(lost)
@@ -154,8 +148,6 @@ def find_themes(paragraphs, title_el, toc_el, toc_titles, intro):
 
 
 def find_first_section(themes, intro, paragraphs, toc, title):
-    # раздел, с которого начинается нумерация страниц: обычно «Введение»,
-    # а в бизнес-плане его нет - тогда первый раздел после оглавления
     if intro is not None:
         return paragraphs[intro]
     if toc is None and not title:
@@ -171,7 +163,6 @@ def analyze_layout(doc):
     toc, intro = find_toc_intro(paragraphs)
     title = find_title(paragraphs, toc, intro)
     toc_entries = find_toc_entries(paragraphs, toc, intro)
-    # "_el" - это сами XML-элементы абзацев, по ним удобно проверять "абзац в списке?"
     title_el = [p._p for p in title]
     toc_el = [p._p for p in toc_entries]
     themes = find_themes(paragraphs, title_el, toc_el, get_toc_titles(toc_entries), intro)

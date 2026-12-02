@@ -35,7 +35,6 @@ CRITERIA_NAMES = {
 
 
 def check_document(doc, profile):
-    # номера непройденных критериев, например [1, 6]
     layout = analyze_layout(doc)
     results = {
         1: check_margins(doc, profile),
@@ -62,13 +61,13 @@ def check_document(doc, profile):
 
 
 def fix_document(doc, profile, failed):
-    # Порядок важен: сначала структура (подписи, номера, разрывы), потом внешний вид
+    # порядок важен: сначала структура, потом внешний вид
     if 8 in failed:
         add_captions(doc, profile)
     if 12 in failed:
         add_table_captions(doc, profile)
     if 15 in failed:
-        sort_biblio(doc, analyze_layout(doc))  # до подписей и нумерации: меняет порядок абзацев
+        sort_biblio(doc, analyze_layout(doc))
     if 6 in failed:
         fix_numbers(doc, profile)
     if 9 in failed:
@@ -92,12 +91,12 @@ def fix_document(doc, profile, failed):
     if 7 in failed:
         fix_toc(doc)
     if 2 in failed or 3 in failed or 4 in failed or 5 in failed:
-        format_title(doc, profile)  # после смены шрифта и интервалов титульный лист оформляем отдельно
+        format_title(doc, profile)
 
 
 def check_and_format_document(input_path, profile_path, output_path, title_path=None, document_type=None,
                               title_mode="keep"):
-    # title_mode: что делать со старым титульным листом, если вставляем новый - "replace" (удалить) или "keep"
+    # title_mode: "replace" - удалить старый титульный лист, "keep" - оставить
     validate_docx_file(input_path)
     profile = profile_for_type(load_profile(profile_path), document_type)
 
@@ -119,24 +118,21 @@ def check_and_format_document(input_path, profile_path, output_path, title_path=
             "warnings": find_warnings(doc) + structure_warnings(doc, profile) + spell,
         }
 
-    doc = open_document(input_path)  # открываем заново, чистую копию
+    doc = open_document(input_path)
     changes = []
     if 10 in failed:
-        # пунктуацию правим до вставки титульного листа,
-        # пока старый титульный лист ещё виден программе как титульный
+        # пунктуацию правим до вставки нового титульного листа
         changes = punct_work(doc, analyze_layout(doc), apply=True)
     if title_path:
         if had_title and title_mode == "replace":
             remove_title_page(doc)
         insert_title_page(doc, title_path)
-        # после вставки структура документа изменилась - проверяем заново
         for number in check_document(doc, profile):
             if number not in failed and number != 10:
                 failed.append(number)
         failed.sort()
 
     fix_document(doc, profile, failed)
-    # после оформления страницы сдвинулись - номера в оглавлении пусть пересчитает Word
     toc_linked = link_toc_pages(doc, analyze_layout(doc))
     doc.save(output_path)
 

@@ -5,14 +5,10 @@ from docx.oxml.ns import qn
 
 from word_helpers import clean, has_picture, split_toc
 
-# Номера страниц в оглавлении.
-# Сама программа страницы посчитать не может: на какой странице окажется заголовок,
-# знает только Word, когда раскладывает текст по листам. Поэтому делаем так:
-#   1) на каждый заголовок ставим невидимую закладку;
-#   2) вместо номера, набранного руками, ставим поле PAGEREF - "номер страницы, где эта закладка";
-#   3) просим Word обновить поля при открытии файла - и он сам впишет правильные номера.
+# Номера страниц в оглавлении: на заголовки ставим закладки, вместо номеров - поля PAGEREF.
+# Word пересчитывает их при открытии файла.
 
-BOOKMARK_PREFIX = "_TocOform"  # имя с "_" в начале - закладка скрыта от пользователя
+BOOKMARK_PREFIX = "_TocOform"  # "_" в начале - скрытая закладка
 # что в settings.xml идёт после <w:updateFields> (Word строго следит за порядком)
 AFTER_UPDATE_FIELDS = [
     "hdrShapeDefaults", "footnotePr", "endnotePr", "compat", "docVars", "rsids", "mathPr",
@@ -32,7 +28,6 @@ def word_beginnings(text):
 
 
 def similarity(toc_title, text):
-    # какая часть слов из строки оглавления есть в заголовке (от 0 до 1)
     words = word_beginnings(toc_title)
     if not words:
         return 0
@@ -45,10 +40,8 @@ def similarity(toc_title, text):
 
 
 def find_heading(toc_title, paragraphs, start):
-    # ищем заголовок для строки оглавления, начиная с абзаца start
-    # (заголовки идут в том же порядке, что и в оглавлении)
     best = None
-    best_score = 0.6  # меньше - уже не похоже
+    best_score = 0.6
     for i in range(start, len(paragraphs)):
         p = paragraphs[i]
         text = p.text.strip()
@@ -82,8 +75,7 @@ def add_bookmark(p, name, number):
     start.set(qn("w:name"), name)
     end = OxmlElement("w:bookmarkEnd")
     end.set(qn("w:id"), str(number))
-    # закладку ставим прямо перед текстом: если в начале абзаца разрыв страницы,
-    # закладка до него показала бы номер предыдущей страницы
+    # закладку ставим после разрыва страницы, иначе номер будет от предыдущей
     for run in p._p.iter(qn("w:r")):
         if run.find(qn("w:t")) is not None:
             run.addprevious(start)
@@ -112,7 +104,6 @@ def field_run(style, kind=None, instruction=None, text=None):
 
 
 def put_page_field(p, bookmark):
-    # "Введение<tab>3" -> "Введение<tab>{PAGEREF закладка}", старый номер остаётся, пока Word не обновит
     title, page = split_toc(p.text)
     runs = p.runs
     if not runs or title == "" or "\t" not in p.text or p._p.find(qn("w:hyperlink")) is not None:
@@ -149,12 +140,10 @@ def ask_word_to_update_fields(doc):
 
 
 def link_toc_pages(doc, layout):
-    # возвращает True, если номера в оглавлении теперь обновляются сами
     entries = [p for p in layout["toc"] if p.text.strip() != ""]
     if not entries:
         return False
     if any(has_field(p) for p in entries):
-        # оглавление уже собрано Word'ом (или нами) - номера в нём и так поля
         ask_word_to_update_fields(doc)
         return True
 

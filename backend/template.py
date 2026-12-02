@@ -13,8 +13,6 @@ from docx.shared import Cm, Pt, RGBColor
 from fixes import fix_numbers, insert_title_page
 from title_page import add_title_page, set_page
 
-# Типы работ: подсказка для пользователя и то, из чего по умолчанию состоит шаблон.
-# Ключи совпадают с типами документов в profiles.py
 WORK_TYPES = {
     "research": {
         "label": "Исследовательская работа",
@@ -137,7 +135,6 @@ WORK_TYPES = {
     },
 }
 
-# подсказки при наведении на пункты конструктора
 PART_TIPS = {
     "title": "Первая страница работы: школа, название, участники, руководители, город и год. "
              "Номер страницы на ней не ставится.",
@@ -184,7 +181,6 @@ def default_plan(work_type):
 
 
 def remove_theme_fonts(style):
-    # "шрифт темы" перебивает обычный шрифт, поэтому его убираем
     fonts = style.element.rPr.rFonts
     for attribute in ["w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"]:
         fonts.attrib.pop(qn(attribute), None)
@@ -228,13 +224,11 @@ def setup_styles(document, profile):
         heading_format.space_before = Pt(0)
         heading_format.space_after = Pt(0)
         heading_format.keep_with_next = True
-    # текст по ширине, а заголовки - по центру и без отступа первой строки
     document.styles["Heading 1"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     document.styles["Heading 1"].paragraph_format.first_line_indent = Cm(0)
     document.styles["Heading 2"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     document.styles["Heading 2"].paragraph_format.first_line_indent = Cm(0)
 
-    # стили строк оглавления: Word возьмёт их, когда будет обновлять оглавление
     for level in [1, 2]:
         toc = document.styles.add_style("toc " + str(level), WD_STYLE_TYPE.PARAGRAPH)
         toc.base_style = normal
@@ -246,7 +240,6 @@ def setup_styles(document, profile):
 
 
 def add_text(document, text, hints):
-    # без подсказок - пустая строка, в которую сразу можно печатать
     return document.add_paragraph(text if hints else "")
 
 
@@ -278,7 +271,6 @@ def add_toc(document, entries):
     toc_heading.paragraph_format.page_break_before = has_content
     toc_heading.runs[0].font.bold = True
 
-    # оглавление - это поле Word: его начало стоит в первой строке, конец - в последней
     for i, (text, level, page) in enumerate(entries):
         entry = document.add_paragraph(style="toc " + str(level))
         if i == 0:
@@ -289,14 +281,13 @@ def add_toc(document, entries):
         if i == len(entries) - 1:
             add_field_part(entry, "end")
 
-    # Word обновит оглавление (и номера страниц в нём) при открытии файла
     update = OxmlElement("w:updateFields")
     update.set(qn("w:val"), "true")
     document.settings.element.append(update)
 
 
 def make_chart_png(width=600, height=340):
-    # простая столбчатая диаграмма без сторонних библиотек: картинку собираем по пикселям
+    # простая диаграмма без сторонних библиотек
     bars = [(70, 120), (190, 200), (310, 160), (430, 250)]
     rows = []
     for y in range(height):
@@ -397,7 +388,6 @@ def chapter_names(plan):
 
 
 def toc_entries(plan):
-    # номера страниц примерные: каждый раздел с новой страницы, Word уточнит их при обновлении
     page = 1 + (plan["title"] != "none") + 1
     entries = []
     if plan["intro"]:
@@ -456,7 +446,6 @@ def create_template(output_path, profile, plan, title_path=None):
         add_chapter(document, "Список литературы")
         if hints:
             add_numbered_list(document, [
-                # источники - по алфавиту: сначала русские, потом иностранные
                 "Иванов И. И. Название книги. – Москва : Издательство, 2023. – 200 с.",
                 "Название сайта. – URL: https://example.ru (дата обращения: 01.11.2026).",
                 "Петров П. П. Название статьи // Название журнала. – 2024. – № 3. – С. 10–15.",

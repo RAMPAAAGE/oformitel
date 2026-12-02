@@ -12,11 +12,10 @@ MAX_DOCUMENT_SIZE_MB = 5
 
 
 def open_document(path):
-    # Новые версии Word, Google Docs и LibreOffice пишут выравнивание как "start" / "end",
-    # а python-docx знает только "left" / "right" и падает. Переводим на понятные слова.
+    # python-docx не знает "start" / "end" - меняем на "left" / "right"
     doc = Document(path)
     names = {"start": "left", "end": "right"}
-    for part in doc.part.package.iter_parts():  # текст, стили, колонтитулы
+    for part in doc.part.package.iter_parts():
         element = getattr(part, "_element", None)
         if element is None:
             continue
@@ -28,7 +27,6 @@ def open_document(path):
 
 
 def check_file_size(path, max_mb=MAX_DOCUMENT_SIZE_MB):
-    # возвращает (размер в норме?, размер в мегабайтах)
     size_mb = os.path.getsize(path) / (1024 * 1024)
     return size_mb <= max_mb, size_mb
 
@@ -168,7 +166,6 @@ def has_sect(element):
 
 
 def style_name(p):
-    # бывает, что стиль указан, но в файле его нет - тогда p.style равен None
     if p.style is None:
         return ""
     return (p.style.name or "").lower()
@@ -221,8 +218,6 @@ def prev_par(p):
     return None
 
 
-# Если у текста не указан шрифт, он берётся из стиля абзаца,
-# а если и там нет - из стиля, на котором основан этот стиль, и так далее.
 
 def from_style(p, get_value):
     style = p.style
@@ -238,7 +233,6 @@ THEME_ATTRIBUTES = ["w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:csthem
 
 
 def theme_font(part, theme_name):
-    # theme_name - "majorHAnsi" (шрифт заголовков темы, обычно Calibri Light) или "minorHAnsi" (шрифт текста)
     try:
         theme = etree.fromstring(part.part_related_by(RT.THEME).blob)
     except (KeyError, AttributeError, etree.XMLSyntaxError):
@@ -251,8 +245,7 @@ def theme_font(part, theme_name):
 
 
 def font_in(rpr, part):
-    # Шрифт из <w:rPr> текста или стиля. Если указан «шрифт темы», Word берёт его,
-    # даже когда рядом записан обычный шрифт - поэтому сначала смотрим тему
+    # «шрифт темы» главнее обычного шрифта, поэтому сначала смотрим его
     if rpr is None:
         return None
     fonts = rpr.find(qn("w:rFonts"))
@@ -273,7 +266,6 @@ def styles_chain(style):
 
 
 def default_rpr(part):
-    # настройки текста «по умолчанию» для всего документа (w:docDefaults)
     try:
         defaults = part.styles.element.find(qn("w:docDefaults"))
     except AttributeError:
@@ -284,7 +276,6 @@ def default_rpr(part):
 
 
 def get_font(run, p):
-    # Как Word: шрифт у самого текста, потом в стиле текста, потом в стиле абзаца, потом по умолчанию
     try:
         part = p.part
         places = [run._r.rPr]
@@ -302,7 +293,6 @@ def get_font(run, p):
 
 
 def set_font_xml(rpr, font_name):
-    # обычный шрифт для всех видов букв, а «шрифт темы» убираем, иначе он перебьёт обычный
     fonts = rpr.get_or_add_rFonts()
     for name in ["w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"]:
         fonts.set(qn(name), font_name)
@@ -336,7 +326,6 @@ def get_spacing(p):
             value = from_style(p, lambda style: style.paragraph_format.line_spacing)
     except (ValueError, TypeError):
         return None
-    # интервал "1.5" приходит как дробное число, а интервал "ровно 18 пт" - другим типом
     if isinstance(value, float):
         return value
     return None
@@ -381,14 +370,12 @@ def is_colored(color):
     try:
         if color.rgb is not None:
             return color.rgb != RGBColor(0, 0, 0)
-        # цвет темы без точного значения: чёрный только "основной текст"
         return color.theme_color not in (None, MSO_THEME_COLOR.TEXT_1, MSO_THEME_COLOR.DARK_1)
     except (ValueError, TypeError, AttributeError):
         return False
 
 
 def has_decoration(run, p):
-    # подчёркивание, выделение маркером или цветной текст - сам у текста или из стиля
     try:
         if run.font.highlight_color is not None:
             return True

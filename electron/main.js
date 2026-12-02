@@ -70,7 +70,7 @@ function startFlask() {
   const environment = {
     ...process.env,
     OFORMITEL_DATA_FOLDER: app.getPath("userData"),
-    OFORMITEL_PORT: "0", // 0 значит "возьми любой свободный порт"
+    OFORMITEL_PORT: "0",
   };
 
   flaskProcess = spawn(backend.command, backend.arguments, {
@@ -113,8 +113,7 @@ function checkServerOutput(data) {
 }
 
 
-// Готовые файлы сохраняются сразу в «Загрузки», без окна «Сохранить как».
-// Открыть или показать в папке можно только файл, который сохранила сама программа.
+// готовые файлы сохраняются сразу в «Загрузки»
 const savedFiles = new Set();
 
 function freeFilePath(folder, fileName) {
@@ -131,7 +130,6 @@ function freeFilePath(folder, fileName) {
 
 function saveDownloadsToFolder(window) {
   window.webContents.session.on("will-download", (event, item) => {
-    // OFORMITEL_DOWNLOADS - другая папка для сохранения (нужно автотестам)
     const folder = process.env.OFORMITEL_DOWNLOADS || app.getPath("downloads");
     const filePath = freeFilePath(folder, item.getFilename());
     item.setSavePath(filePath);
@@ -149,7 +147,6 @@ ipcMain.handle("open-file", (event, filePath) => {
   if (!savedFiles.has(filePath)) {
     return "Файл не найден";
   }
-  // автотесты проверяют, что файл сохранён, но не открывают Word
   if (process.env.OFORMITEL_DONT_OPEN) {
     return "";
   }
@@ -162,8 +159,7 @@ ipcMain.handle("show-file", (event, filePath) => {
   }
 });
 
-// Верхняя полоса окна рисуется самой страницей (в цветах программы),
-// а кнопки «свернуть / развернуть / закрыть» остаются системными.
+// своя полоса окна в цветах программы, кнопки окна - системные
 const TITLE_BAR_HEIGHT = 40;
 const TITLE_BAR_COLORS = {
   light: { color: "#f6f7f9", symbolColor: "#344054" },
@@ -194,11 +190,11 @@ function createWindow(port) {
     },
   };
   if (process.platform === "darwin") {
-    // на Mac оставляем «светофор» слева, а меню и так живёт в верхней строке экрана
+    // на Mac меню и так в строке экрана
     options.titleBarStyle = "hiddenInset";
     options.trafficLightPosition = { x: 14, y: 13 };
   } else {
-    // на Windows убираем меню File / Edit / View и рисуем свою полосу
+    // на Windows меню не нужно
     Menu.setApplicationMenu(null);
     options.titleBarStyle = "hidden";
     options.titleBarOverlay = { ...TITLE_BAR_COLORS[theme], height: TITLE_BAR_HEIGHT };
@@ -220,8 +216,7 @@ function stopFlask() {
 }
 
 
-// Порядок работы: Electron запускает Flask, Flask пишет "READY <порт>",
-// и только после этого открывается окно программы.
+// Flask пишет "READY <порт>", после этого открываем окно
 app.whenReady().then(startFlask);
 
 app.on("window-all-closed", () => {
