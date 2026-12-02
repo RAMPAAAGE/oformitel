@@ -14,7 +14,8 @@ from word_helpers import (
 )
 
 SPACING_ROLES = ["body", "heading", "list", "center", "caption"]
-JUSTIFY_ROLES = ["body", "list", "heading"]  # по правилам по ширине весь текст, и заголовки тоже
+JUSTIFY_ROLES = ["body", "list"]  # по ширине весь текст, а заголовки - по центру
+LONG_HEADING = 150  # длинный "заголовок" - это обычный текст, которому дали стиль заголовка
 ZERO_SPACE_ROLES = ["body", "list", "heading", "caption"]
 # один и тот же раздел в разных работах называют по-разному
 OTHER_NAMES = {
@@ -77,9 +78,19 @@ def check_spacing(doc, profile, layout):
     return True
 
 
+def needed_alignment(p, role):
+    # как должен быть выровнен абзац: заголовки - по центру, текст - по ширине
+    if role == "heading" and len(p.text.strip()) <= LONG_HEADING:
+        return WD_ALIGN_PARAGRAPH.CENTER
+    if role in JUSTIFY_ROLES or role == "heading":
+        return WD_ALIGN_PARAGRAPH.JUSTIFY
+    return None  # подписи, картинки и строки по центру не трогаем
+
+
 def check_alignment(doc, layout):
     for p in doc.paragraphs:
-        if get_role(p, layout) in JUSTIFY_ROLES and get_alignment(p) != WD_ALIGN_PARAGRAPH.JUSTIFY:
+        needed = needed_alignment(p, get_role(p, layout))
+        if needed is not None and get_alignment(p) != needed:
             return False
     return True
 
@@ -241,7 +252,23 @@ def has_caption(p):
     for line in p.text.split("\n"):
         if is_caption(line):
             return True
-    return caption_below(p)
+    return caption_below(p) or is_table_picture(p)
+
+
+def is_table_picture(p):
+    # таблица, вставленная картинкой: подпись "Таблица 1" в том же абзаце или строкой выше
+    for line in p.text.split("\n"):
+        if is_table_caption(line):
+            return True
+    element = prev_par(p)
+    while element is not None:
+        previous = Paragraph(element, p._parent)
+        if previous.text.strip() != "":
+            return is_table_caption(previous.text)
+        if has_picture(previous):
+            return False
+        element = prev_par(previous)
+    return False
 
 
 def check_captions(doc, layout):
@@ -445,8 +472,8 @@ def missing_references(doc, layout):
             text += p.text.lower() + "\n"
     pictures = 0
     for p in doc.paragraphs:
-        if p._p not in layout["title_el"] and has_picture(p):
-            pictures += 1
+        if p._p not in layout["title_el"] and has_picture(p) and not is_table_picture(p):
+            pictures += 1  # таблица, вставленная картинкой, - это таблица, а не рисунок
     on_pictures = referenced_numbers(text, "рис")
     on_tables = referenced_numbers(text, "табл")
     missing = []

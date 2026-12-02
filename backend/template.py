@@ -228,11 +228,11 @@ def setup_styles(document, profile):
         heading_format.space_before = Pt(0)
         heading_format.space_after = Pt(0)
         heading_format.keep_with_next = True
-    # по правилам весь текст по ширине, заголовки тоже (короткая строка по ширине стоит у левого края)
-    document.styles["Heading 1"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    # текст по ширине, а заголовки - по центру и без отступа первой строки
+    document.styles["Heading 1"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     document.styles["Heading 1"].paragraph_format.first_line_indent = Cm(0)
-    document.styles["Heading 2"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    document.styles["Heading 2"].paragraph_format.first_line_indent = Cm(profile["first_line_indent_cm"])
+    document.styles["Heading 2"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    document.styles["Heading 2"].paragraph_format.first_line_indent = Cm(0)
 
     # стили строк оглавления: Word возьмёт их, когда будет обновлять оглавление
     for level in [1, 2]:
@@ -273,7 +273,7 @@ def add_field_part(paragraph, kind, instruction=None):
 def add_toc(document, entries):
     has_content = len(document.paragraphs) > 0
     toc_heading = document.add_paragraph("Оглавление")
-    toc_heading.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    toc_heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
     toc_heading.paragraph_format.first_line_indent = Cm(0)
     toc_heading.paragraph_format.page_break_before = has_content
     toc_heading.runs[0].font.bold = True
@@ -456,9 +456,10 @@ def create_template(output_path, profile, plan, title_path=None):
         add_chapter(document, "Список литературы")
         if hints:
             add_numbered_list(document, [
-                "Фамилия И. О. Название книги. – Москва : Издательство, 2023. – 200 с.",
-                "Фамилия И. О. Название статьи // Название журнала. – 2024. – № 3. – С. 10–15.",
+                # источники - по алфавиту: сначала русские, потом иностранные
+                "Иванов И. И. Название книги. – Москва : Издательство, 2023. – 200 с.",
                 "Название сайта. – URL: https://example.ru (дата обращения: 01.11.2026).",
+                "Петров П. П. Название статьи // Название журнала. – 2024. – № 3. – С. 10–15.",
             ])
         else:
             add_numbered_list(document, [""])

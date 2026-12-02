@@ -1,5 +1,6 @@
 import os
 
+from docx import Document
 from docx.enum.dml import MSO_THEME_COLOR
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml.ns import qn
@@ -8,6 +9,22 @@ from docx.shared import RGBColor
 from docx.text.run import Run
 
 MAX_DOCUMENT_SIZE_MB = 5
+
+
+def open_document(path):
+    # Новые версии Word, Google Docs и LibreOffice пишут выравнивание как "start" / "end",
+    # а python-docx знает только "left" / "right" и падает. Переводим на понятные слова.
+    doc = Document(path)
+    names = {"start": "left", "end": "right"}
+    for part in doc.part.package.iter_parts():  # текст, стили, колонтитулы
+        element = getattr(part, "_element", None)
+        if element is None:
+            continue
+        for jc in element.iter(qn("w:jc")):
+            value = jc.get(qn("w:val"))
+            if value in names:
+                jc.set(qn("w:val"), names[value])
+    return doc
 
 
 def check_file_size(path, max_mb=MAX_DOCUMENT_SIZE_MB):
