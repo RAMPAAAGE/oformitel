@@ -728,6 +728,28 @@ class SmokeTests(unittest.TestCase):
             self.assertIn((2, issue_type), found)
         self.assertIn((3, "Пустой слайд"), found)
 
+    def test_big_presentation_is_not_limited(self):
+        # ограничение 5 МБ - только для текста работы, презентация может быть любого размера
+        from PIL import Image
+        from pptx.util import Inches
+
+        picture = io.BytesIO()
+        Image.frombytes("RGB", (1500, 1500), os.urandom(1500 * 1500 * 3)).save(picture, "PNG")
+        picture.seek(0)
+        presentation = Presentation()
+        slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+        slide.shapes.title.text = "Большая картинка"
+        slide.shapes.add_picture(picture, Inches(2), Inches(2), Inches(5), Inches(5))
+        data = io.BytesIO()
+        presentation.save(data)
+        self.assertGreater(len(data.getvalue()), 5 * 1024 * 1024)
+        data.seek(0)
+
+        response = self.client.post("/analyze_pptx", data={"presentation": (data, "big.pptx")},
+                                    content_type="multipart/form-data")
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertIn("issues", response.get_json())
+
     def test_new_word_alignment_names_do_not_crash(self):
         # новые Word и Google Docs пишут выравнивание "start" вместо "left"
         from docx.oxml.ns import qn

@@ -178,7 +178,8 @@ def show_main_page(active_tab="document", error="", message="", select_profile="
     )
 
 
-def save_upload(uploaded_file, extension, default_name):
+def save_upload(uploaded_file, extension, default_name, limit_size=True):
+    # limit_size: ограничение 5 МБ - только для текста работы, у презентации размер любой
     file_name = secure_filename(uploaded_file.filename)
     if not file_name.lower().endswith(extension):
         file_name = default_name
@@ -186,6 +187,8 @@ def save_upload(uploaded_file, extension, default_name):
     input_path = os.path.join(UPLOADS_FOLDER, input_name)
     uploaded_file.save(input_path)
 
+    if not limit_size:
+        return input_name, input_path
     size_is_ok, _ = check_file_size(input_path)
     if not size_is_ok:
         os.remove(input_path)
@@ -560,7 +563,7 @@ def analyze_pptx():
         if not uploaded_file.filename.lower().endswith(".pptx"):
             raise ValueError("Можно выбрать только файл с расширением .pptx.")
 
-        input_name, input_path = save_upload(uploaded_file, ".pptx", "presentation.pptx")
+        input_name, input_path = save_upload(uploaded_file, ".pptx", "presentation.pptx", limit_size=False)
         try:
             validate_pptx_file(input_path)
             issues = analyze_presentation(input_path)
